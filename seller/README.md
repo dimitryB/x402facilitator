@@ -38,7 +38,7 @@ Each network in `SELLER_NETWORKS` gets two `accepts` entries, in this order:
 | `eip155:43111` | USDC.e `0xad11…5afA` | `1000` | `{"assetTransferMethod":"eip3009","name":"Bridged USDC (Stargate)","version":"2"}` |
 | `eip155:43111` | hemiBTC `0xAA40…ef28` | `SELLER_BTC_AMOUNT` | `{"assetTransferMethod":"permit2"}` |
 
-Addresses, transfer methods and the EIP-712 domain come from `@hemi-x402/shared` (DECISIONS.md D-001, D-007, D-008). Prices are explicit `{ asset, amount, extra }` objects because Hemi is not in the SDK's default asset table, so a `"$0.001"` price string does not resolve on Hemi with the stock SDK.
+Addresses, transfer methods and the EIP-712 domain come from `@hemi-x402/shared` (DECISIONS.md D-001, D-007, D-008). Prices are explicit `{ asset, amount, extra }` objects because the SDK version pinned here, 2.29.0, has no Hemi entry in its default asset table, so a `"$0.001"` price string does not resolve on Hemi with it. Hemi's USDC.e is a default asset from `@x402/evm` 2.31.0 on (DECISIONS.md D-054); hemiBTC and hBTC are not, and need an explicit price on any version.
 
 In x402 v2 the requirements travel base64-encoded in the `PAYMENT-REQUIRED` response header; the 402 body is only `{"error":"Payment required"}`. To read them:
 
