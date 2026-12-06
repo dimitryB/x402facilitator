@@ -2067,8 +2067,74 @@ Rust tests (CI's commands, --network none)   182 passed, 0 failed, 27 ignored
 
 - **What happened.** The maintainer `phdargen` marked the PR ready for review at 20:18 UTC on 2026-11-11, approved it at 21:05:19 and merged it at 21:05:42. Upstream squashed it into `4f674517` (`feat(evm): add Hemi default stablecoins (#4213)`, parent `d69ee2f7`), authored as Dimitry B. The PR description is the one in `sdk-patch/PR.md`, including its line that the PR would stay a draft until the owner had reviewed it; the maintainer, not the owner, took it out of draft.
 - **It is our patch.** `git diff 4f674517^ 4f674517` touches the same 11 files as `sdk-patch/0001-hemi-networks.patch`, with the same added and removed lines in each (88 added, none removed). Compared file by file in `.scratch/sdk-pr`, after fetching upstream `main`, whose head was still `4f674517`.
-- **Not released.** The newest releases predate the merge: `@x402/evm` 2.30.0 on npm (2026-11-04), `x402` 2.27.0 on PyPI (2026-11-04), and the Go tag `go/v2.30.0`. Until a release includes it, sellers still price Hemi with an explicit asset, as the README says; after it, `price: "$0.001"` resolves to USDC.e on both Hemi chains with that release's `@x402/evm`.
+- **Not released.** The newest releases predate the merge: `@x402/evm` 2.30.0 on npm (2026-11-04), `x402` 2.27.0 on PyPI (2026-11-04), and the Go tag `go/v2.30.0`. Until a release includes it, sellers still price Hemi with an explicit asset, as the README says; after it, `price: "$0.001"` resolves to USDC.e on both Hemi chains with that release's `@x402/evm`. It was released the next day; D-054 has the versions.
 - **Docs changed.** The README's file table and pricing note, `NOTICE`, `sdk-patch/README.md` (a bullet for the merge commit) and the header of `sdk-patch/PR.md`. `docs/BRIEF.md` still says "kept as a draft upstream PR": it is the original brief and stays as written.
+
+## D-054. The SDK patch is released
+
+The SDK patch (D-045, D-053) has been in released SDKs since 2026-11-12, the day after it was merged. The repository's docs still said that no release included it. This was checked on 2026-12-06 against upstream's tags and the public registries; nothing was installed or run.
+
+- **The first releases with it.** Upstream tagged commit `07c4cafc`, 14 commits after the merge commit `4f674517`, as `npm-@x402/evm@v2.31.0`, `go/v2.31.0` and `pypi-x402@v2.28.0`. The tags before them, all at `3414a566`, are 44 commits behind the merge. These are the versions D-053 called the newest.
+- **What the registries serve.** npm has `@x402/evm` 2.31.0 from 2026-11-12, and the `dist/cjs/index.js` it publishes has both Hemi entries with the patch's values; 2.30.0 has neither. PyPI has `x402` 2.28.0 from the same day, and the Go proxy has `github.com/x402-foundation/x402/go/v2` v2.31.0 at `07c4cafc`. For Python and Go the default-asset files were read at those tags, not out of the published packages.
+- **What it means for a seller.** From `@x402/evm` 2.31.0 on, `price: "$0.001"` resolves to USDC.e on both Hemi chains: EIP-3009 on mainnet, Permit2 on testnet. hemiBTC and hBTC are not default assets and need an explicit price on any version.
+- **Not exercised here.** This repository pins `@x402/core`, `@x402/evm`, `@x402/express` and `@x402/fetch` at 2.29.0, so its seller, buyer and tests price every asset explicitly, and nothing here runs dollar-string pricing on Hemi. Upstream's tests of it, `parsePrice("$0.001")` on both networks, are part of the merged commit. The comments in `seller/server.ts`, `buyer/pay.ts` and `tests/lib/payments.ts` that say Hemi is not in the SDK's default asset table describe 2.29.0, and they stay as written until the pin moves.
+- **Docs changed.** The README's file table and pricing note, the pricing line in `seller/README.md`, and `sdk-patch/README.md` (its first paragraph, and a bullet for the release commit). `NOTICE` and `sdk-patch/PR.md` say "merged", which still holds.
+
+**Verification**, 2026-12-06:
+
+```
+$ gh api repos/x402-foundation/x402/tags              # each tag's commit, then
+$ gh api repos/x402-foundation/x402/compare/4f674517...<commit>    # status, commits ahead of and behind the merge
+npm-@x402/evm@v2.30.0  go/v2.30.0  pypi-x402@v2.27.0   3414a566  2026-11-04T20:01:57Z  behind  ahead 0   behind 44
+npm-@x402/evm@v2.31.0  go/v2.31.0  pypi-x402@v2.28.0   07c4cafc  2026-11-12T22:04:42Z  ahead   ahead 14  behind 0
+npm-@x402/evm@v2.33.0  go/v2.33.0  pypi-x402@v2.30.0   60d76939  2026-12-01T20:27:58Z  ahead   ahead 123 behind 0
+
+$ curl -s https://registry.npmjs.org/@x402%2Fevm | jq '."dist-tags".latest, .time'       # publish times; three shown
+2.30.0  2026-11-04T20:08:25.012Z
+2.31.0  2026-11-12T22:15:21.042Z
+2.33.0  2026-12-01T20:42:28.797Z      dist-tags.latest
+
+$ curl -sL https://unpkg.com/@x402/evm@<version>/dist/cjs/index.js | grep -c '"eip155:43111"'      # and '"eip155:743111"'
+2.30.0  0 and 0
+2.31.0  1 and 1
+2.33.0  1 and 1
+
+$ curl -sL https://unpkg.com/@x402/evm@2.31.0/dist/cjs/index.js | sed -n '1318,1338p'
+  "eip155:43111": [
+    {
+      asset: "0xad11a8BEb98bbf61dbb1aa0F6d6F2ECD87b35afA",
+      name: "Bridged USDC (Stargate)",
+      version: "2",
+      decimals: 6,
+      symbol: "USDC.e"
+    }
+  ],
+  // Hemi mainnet USDC.e (EIP-3009 supported)
+  "eip155:743111": [
+    {
+      asset: "0xD47971C7F5B1067d25cd45d30b2c9eb60de96443",
+      name: "USDC.e",
+      version: "1",
+      decimals: 6,
+      symbol: "USDC.e",
+      assetTransferMethod: "permit2"
+    }
+  ]
+  // Hemi testnet USDC.e (no EIP-3009, no EIP-2612)
+
+$ curl -s https://pypi.org/pypi/x402/json | jq '.info.version, .releases'        # upload times; three shown
+2.27.0  2026-11-04T20:03:25Z
+2.28.0  2026-11-12T22:19:18Z
+2.30.0  2026-12-02T19:08:28Z      info.version, the latest
+
+$ gh api 'repos/x402-foundation/x402/contents/python/x402/mechanisms/evm/default_assets.py?ref=pypi-x402@v2.28.0'
+"eip155:43111" and "eip155:743111" at lines 325 and 334, with the same addresses, names and versions as above
+$ gh api 'repos/x402-foundation/x402/contents/go/mechanisms/evm/default_assets.go?ref=go/v2.31.0'
+"eip155:43111" and "eip155:743111" at lines 121 and 124; "hemi" and "hemi-testnet" at lines 155 and 156
+
+$ curl -s https://proxy.golang.org/github.com/x402-foundation/x402/go/v2/@v/v2.31.0.info
+{"Version":"v2.31.0","Time":"2026-11-12T22:04:42Z","Origin":{"VCS":"git","URL":"https://github.com/x402-foundation/x402","Subdir":"go","Hash":"07c4cafccdb41012fafc2c84252cc5ac1954c810","Ref":"refs/tags/go/v2.31.0"}}
+```
 
 ## Pre-spike context: what the reference code requires
 
